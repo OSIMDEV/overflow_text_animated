@@ -73,6 +73,9 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
   /// [infiniteLoop] - save position of scroll
   double _scrollPosition = 0.0;
 
+  /// [infiniteLoop] - auto-scroll timer, cancelled in [dispose]
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
@@ -97,16 +100,16 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
   Future _handlerScrollOpposite() async {
     /// scroll to end and wait delay
     /// then scroll to top
-    while (true) {
+    while (mounted) {
       await Future.delayed(widget.delay);
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients) {
         await _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: widget.animateDuration,
           curve: widget.curve,
         );
         await Future.delayed(widget.delay);
-        if (_scrollController.hasClients) {
+        if (mounted && _scrollController.hasClients) {
           await _scrollController.animateTo(
             _scrollController.position.minScrollExtent,
             duration: widget.animateDuration,
@@ -120,16 +123,16 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
   Future _handlerScrollRepeat() async {
     /// scroll to end and wait delay
     /// then jump back to top
-    while (true) {
+    while (mounted) {
       await Future.delayed(widget.delay);
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients) {
         await _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: widget.animateDuration,
           curve: widget.curve,
         );
         await Future.delayed(widget.delay);
-        if (_scrollController.hasClients) {
+        if (mounted && _scrollController.hasClients) {
           _scrollController.jumpTo(
             _scrollController.position.minScrollExtent,
           );
@@ -146,7 +149,7 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
     _scrollController.addListener(_scrollListener);
 
     /// Auto scroll with periodic
-    Timer.periodic(widget.animateDuration, (Timer timer) {
+    _timer = Timer.periodic(widget.animateDuration, (Timer timer) {
       _autoScroll();
     });
   }
@@ -197,7 +200,10 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
             fontFamily: widget.style?.fontFamily,
           ));
 
-      tp.layout(maxWidth: size.minWidth);
+      // maxWidth, not minWidth: under loose constraints (inside a Row or a
+      // Column) minWidth is 0, so every text looked overflowing and started
+      // an animation loop. An unbounded width never overflows.
+      tp.layout(maxWidth: size.maxWidth);
 
       /// check overflow
       _exceeded = tp.didExceedMaxLines;
@@ -217,6 +223,8 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
 
   @override
   void dispose() {
+    _timer?.cancel();
+
     /// dispose controller
     _scrollController.dispose();
     super.dispose();
