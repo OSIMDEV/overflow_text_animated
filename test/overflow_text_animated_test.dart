@@ -62,4 +62,28 @@ void main() {
     await tester.pumpWidget(_app(const SizedBox()));
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('a text that only overflows after a change starts scrolling', (
+    tester,
+  ) async {
+    Widget box(String text) => _app(Center(
+          child: SizedBox(
+            width: 50,
+            child: _text(text, OverFlowTextAnimations.scrollRepeat),
+          ),
+        ));
+    // 'Hi' fits 50 px in the test font (14 px a letter).
+    await tester.pumpWidget(box('Hi'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.pumpWidget(box(_long));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(milliseconds: 50));
+    final position = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(position.position.pixels, greaterThan(0));
+
+    await tester.pumpWidget(_app(const SizedBox()));
+    await tester.pump(const Duration(seconds: 1));
+  });
 }
