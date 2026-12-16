@@ -76,25 +76,25 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
   /// [infiniteLoop] - auto-scroll timer, cancelled in [dispose]
   Timer? _timer;
 
-  @override
-  void initState() {
-    super.initState();
+  /// Whether the animation loop has started; it runs until [dispose].
+  bool _started = false;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (_exceeded) {
-        /// if text is overflow
-        switch (widget.animation) {
-          case OverFlowTextAnimations.scrollOpposite:
-            await _handlerScrollOpposite();
-            break;
-          case OverFlowTextAnimations.scrollRepeat:
-            await _handlerScrollRepeat();
-            break;
-          default:
-            await _handlerInfiniteLoop();
-        }
-      }
-    });
+  /// Starts the animation once the text overflows. [build] calls this after
+  /// every layout, so a text that only overflows later (a longer label, a
+  /// narrower parent) still starts animating.
+  void _startIfExceeded() {
+    if (_started || !_exceeded || !mounted) return;
+    _started = true;
+    switch (widget.animation) {
+      case OverFlowTextAnimations.scrollOpposite:
+        _handlerScrollOpposite();
+        break;
+      case OverFlowTextAnimations.scrollRepeat:
+        _handlerScrollRepeat();
+        break;
+      default:
+        _handlerInfiniteLoop();
+    }
   }
 
   Future _handlerScrollOpposite() async {
@@ -207,6 +207,9 @@ class _OverflowTextAnimatedState extends State<OverflowTextAnimated> {
 
       /// check overflow
       _exceeded = tp.didExceedMaxLines;
+      if (_exceeded && !_started) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _startIfExceeded());
+      }
 
       return SingleChildScrollView(
         controller: _scrollController,
